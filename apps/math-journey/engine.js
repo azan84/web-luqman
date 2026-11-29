@@ -392,7 +392,8 @@
      ========================================================= */
   var KEY = 'mj-progress-v1';
   function blankProgress() {
-    return { stars: {}, coins: 0, stickers: [], streakBest: 0, player: { name: '', avatar: '🧒' }, sound: true, created: Date.now() };
+    return { stars: {}, coins: 0, stickers: [], streakBest: 0, player: { name: '', avatar: '🧒' }, sound: true, created: Date.now(),
+      race: { vehicle: 'car', best: {} } };
   }
   function loadProgress() {
     try {
@@ -409,6 +410,15 @@
       if (!p.player || typeof p.player !== 'object') p.player = b.player;
       p.player = { name: String(p.player.name || '').slice(0, 24), avatar: String(p.player.avatar || b.player.avatar).slice(0, 8) };
       p.sound = p.sound !== false;
+      if (!p.race || typeof p.race !== 'object' || Array.isArray(p.race)) p.race = { vehicle: 'car', best: {} };
+      if (!RACE.vehicles.some(function (v) { return v.id === p.race.vehicle; })) p.race.vehicle = 'car';
+      if (!p.race.best || typeof p.race.best !== 'object' || Array.isArray(p.race.best)) p.race.best = {};
+      for (var rk in p.race.best) {
+        var rb = p.race.best[rk];
+        var okWorld = WORLDS.some(function (w) { return w.id === rk; });
+        if (!okWorld || !rb || typeof rb !== 'object' || !isFinite(Number(rb.time)) || !(Number(rb.time) > 0) || RACE.medals.indexOf(rb.medal) < 0 || !isFinite(Number(rb.correct)) || rb.correct === null || rb.correct === '') delete p.race.best[rk];
+        else p.race.best[rk] = { time: Number(rb.time), medal: rb.medal, correct: Math.min(RACE.gates, Math.max(0, Math.floor(Number(rb.correct)))) };
+      }
       for (var k in b) if (!(k in p)) p[k] = b[k];
       return p;
     } catch (e) { return blankProgress(); }
@@ -452,12 +462,95 @@
   function totalStars(p) { var s = 0; for (var k in p.stars) s += p.stars[k]; return s; }
   var MAX_STARS = WORLDS.length * LEVELS_PER_WORLD * 3;
 
+  /* =========================================================
+     Turbo Race (bonus mode): steer into the lane with the right answer.
+     ========================================================= */
+  var RACE = {
+    gates: 10,             // answer gates per race
+    lanes: 3,
+    vehicles: [
+      { id: 'car',  name: 'Zoom Car',   emoji: '🏎️' },
+      { id: 'bike', name: 'Dash Bike',  emoji: '🏍️' }
+    ],
+    // power-ups: what the "bonus feature" for right answers is
+    bonuses: {
+      turbo:  { name: 'Turbo Boost', icon: '🚀', text: 'Right answer: zoom ahead!' },
+      shield: { name: 'Star Shield', icon: '🛡️', text: '3 in a row: the next wrong gate will not slow you down.', streak: 3 },
+      magnet: { name: 'Coin Magnet', icon: '🧲', text: '5 in a row: right gates give double coins.', streak: 5 }
+    },
+    medals: ['gold', 'silver', 'bronze', 'finish'],
+    coinPerGate: 2
+  };
+  // Visuals small enough to show above the road (counting objects/arrays are not).
+  var RACE_VISUALS = { clock: 1, pie: 1, pie2: 0, numberline: 1 };
+
+  function raceUnlocked(p, worldId) { return isUnlocked(p, worldId, 2); }   // after earning a star on level 1
+
+  // Level used for a world's race: the highest unlocked non-boss level (min 1, max 4).
+  function raceLevel(p, worldId) {
+    var lv = 1;   // highest level the child has already passed (min 1, never the boss level)
+    for (var l = 2; l < LEVELS_PER_WORLD; l++) if (starsFor(p, worldId, l) > 0) lv = l;
+    return lv;
+  }
+
+  // Build a race: gates with exactly 3 options (one per lane) and short prompts.
+  function buildRace(worldId, level, seed) {
+    var rng = makeRng(seed === undefined ? Date.now() : seed), gates = [], seen = {}, guard = 0;
+    while (gates.length < RACE.gates && guard++ < 1500) {
+      // lean on the next level up when a low level is mostly picture-counting
+      var lv = Math.min(LEVELS_PER_WORLD - 1, Math.max(worldId === 'summit' ? Math.max(1, level - 1) : level, worldId === 'counting' ? 3 : (worldId === 'addition' || worldId === 'subtraction') ? 2 : 1));   // tiny pools would repeat
+      var qq = GEN[worldId](rng, lv);
+      if (qq.visual && !RACE_VISUALS[qq.visual.type]) {
+        if (/^How many .* count\?$/.test(qq.prompt)) continue;   // needs the picture to make sense
+        qq.visual = null;                                        // sums/sharing read fine without the picture
+      }
+      if (!qq.choices || qq.choices.length < 3 || qq.prompt.length > 90) continue;
+      var key = qq.prompt.replace(/\p{Extended_Pictographic}/gu, '') + JSON.stringify(qq.visual);   // emoji is decoration
+      if (seen[key] && guard < 1200) continue;
+      seen[key] = 1;
+      var wrong = rng.shuffle(qq.choices.filter(function (c) { return c !== qq.answer; })).slice(0, RACE.lanes - 1);
+      var opts = rng.shuffle([qq.answer].concat(wrong));
+      gates.push({ id: gates.length, prompt: qq.prompt, visual: qq.visual, answer: qq.answer, lanes: opts,
+        correctLane: opts.indexOf(qq.answer), explain: qq.explain });
+    }
+    return { worldId: worldId, level: level, gates: gates, total: gates.length };
+  }
+
+  // Medal from accuracy (time is shown for fun/personal best, but never punishes slow readers).
+  function scoreRace(correct, total) {
+    var pct = total ? correct / total : 0;
+    var medal = pct >= 0.9 ? 'gold' : pct >= 0.7 ? 'silver' : pct >= 0.5 ? 'bronze' : 'finish';
+    return { medal: medal, pct: pct };
+  }
+
+  // coinsFromGates = coins collected in the race (magnet doubles are counted by the UI).
+  // Returns {medal, coinsEarned, newBestTime, newBestMedal}.
+  function recordRace(p, worldId, correct, total, timeSec, coinsFromGates) {
+    var sc = scoreRace(correct, total), prev = p.race.best[worldId];
+    var t = Math.max(0.1, Math.round((Number(timeSec) || 0) * 10) / 10);
+    var rank = function (m) { return RACE.medals.indexOf(m); };
+    var res = { medal: sc.medal, coinsEarned: Math.max(0, Math.min(Math.floor(coinsFromGates) || 0, total * RACE.coinPerGate * 2)),
+      newBestTime: false, newBestMedal: false };
+    var better = !prev || rank(sc.medal) < rank(prev.medal) ||
+      (sc.medal === prev.medal && (correct > prev.correct || (correct === prev.correct && t < prev.time)));
+    if (better) {
+      res.newBestMedal = !prev || rank(sc.medal) < rank(prev.medal);
+      res.newBestTime = !prev || t < prev.time;
+      p.race.best[worldId] = { time: t, medal: sc.medal, correct: correct };
+    }
+    if (sc.medal === 'gold' && (!prev || prev.medal !== 'gold')) res.coinsEarned += 15;   // first gold bonus
+    p.coins += res.coinsEarned;
+    saveProgress(p);
+    return res;
+  }
+
   var MJ = {
     WORLDS: WORLDS, BOSSES: BOSSES, LEVELS_PER_WORLD: LEVELS_PER_WORLD, MAX_STARS: MAX_STARS,
     makeRng: makeRng, generators: GEN, levelInfo: levelInfo, buildLevel: buildLevel,
     scoreLevel: scoreLevel, checkAnswer: checkAnswer,
     loadProgress: loadProgress, saveProgress: saveProgress, resetProgress: resetProgress,
-    starsFor: starsFor, isUnlocked: isUnlocked, recordResult: recordResult, totalStars: totalStars
+    starsFor: starsFor, isUnlocked: isUnlocked, recordResult: recordResult, totalStars: totalStars,
+    RACE: RACE, raceUnlocked: raceUnlocked, raceLevel: raceLevel, buildRace: buildRace, scoreRace: scoreRace, recordRace: recordRace
   };
   root.MJ = MJ;
   if (typeof module !== 'undefined' && module.exports) module.exports = MJ;

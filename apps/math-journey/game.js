@@ -78,7 +78,16 @@
   }
   function worldScreen() {
     const w = world(); document.documentElement.style.setProperty('--accent',w.color);
-    show(`${header()}<section class="world-view"><div class="page-heading"><p class="eyebrow">World ${MJ.WORLDS.indexOf(w)+1} · Ages ${w.age}</p><h1>${esc(w.name)}</h1></div><div class="buddy-intro"><span class="buddy-emoji" aria-hidden="true">${buddy(w)}</span><div class="speech"><strong>${esc(w.buddy.slice(0,w.buddy.lastIndexOf(' ')))}</strong><p>${esc(w.blurb)}</p></div></div><div class="level-trail">${Array.from({length:MJ.LEVELS_PER_WORLD},(_,i) => { const level = i+1, unlocked = MJ.isUnlocked(p,w.id,level), boss = level === MJ.LEVELS_PER_WORLD; return `<div class="level-wrap"><button class="level-node ${boss ? 'boss-node' : ''}" data-level="${level}" ${unlocked ? '' : 'disabled'} aria-label="${boss ? esc(MJ.BOSSES[w.id]) : `Level ${level}`}${unlocked ? '' : ', locked'}">${unlocked ? (boss ? '👑' : level) : '🔒'}</button><div>${stars(MJ.starsFor(p,w.id,level))}</div><div class="level-label">${boss ? esc(MJ.BOSSES[w.id]) : ['A little beginning','Finding your feet','On a roll','Shine a little brighter'][i]}</div></div>`; }).join('')}</div></section>`, 'world');
+    show(`${header()}<section class="world-view"><div class="page-heading"><p class="eyebrow">World ${MJ.WORLDS.indexOf(w)+1} · Ages ${w.age}</p><h1>${esc(w.name)}</h1></div><div class="buddy-intro"><span class="buddy-emoji" aria-hidden="true">${buddy(w)}</span><div class="speech"><strong>${esc(w.buddy.slice(0,w.buddy.lastIndexOf(' ')))}</strong><p>${esc(w.blurb)}</p></div></div><div class="level-trail">${Array.from({length:MJ.LEVELS_PER_WORLD},(_,i) => { const level = i+1, unlocked = MJ.isUnlocked(p,w.id,level), boss = level === MJ.LEVELS_PER_WORLD; return `<div class="level-wrap"><button class="level-node ${boss ? 'boss-node' : ''}" data-level="${level}" ${unlocked ? '' : 'disabled'} aria-label="${boss ? esc(MJ.BOSSES[w.id]) : `Level ${level}`}${unlocked ? '' : ', locked'}">${unlocked ? (boss ? '👑' : level) : '🔒'}</button><div>${stars(MJ.starsFor(p,w.id,level))}</div><div class="level-label">${boss ? esc(MJ.BOSSES[w.id]) : ['A little beginning','Finding your feet','On a roll','Shine a little brighter'][i]}</div></div>`; }).join('')}</div>${raceEntry(w)}</section>`, 'world');
+  }
+  function raceEntry(w) {
+    const unlocked = MJ.raceUnlocked(p,w.id), best = p.race.best[w.id];
+    const medal = {gold:'🥇',silver:'🥈',bronze:'🥉',finish:'🏁'};
+    return `<button class="race-entry" data-action="race" ${unlocked ? '' : 'disabled'}><span class="race-entry-flag" aria-hidden="true">🏁</span><span><strong>Turbo Race</strong><small>${unlocked ? 'Pick your ride. Find your lane. Let’s zoom!' : 'Earn a star on level 1 to unlock'}</small>${best ? `<small>${medal[best.medal]} Best: ${best.correct}/${MJ.RACE.gates} · ${Math.floor(best.time/60)}:${String(Math.floor(best.time%60)).padStart(2,'0')}</small>` : ''}</span><span aria-hidden="true">${unlocked ? '→' : '🔒'}</span></button>`;
+  }
+  function openRace() {
+    if (!MJ.raceUnlocked(p,worldId) || !window.MJRace) return;
+    window.MJRace.open(worldId,{app,p,show,visual,announce,burst,back:worldScreen});
   }
   function pie(parts, shaded, shape = 'circle', start = 0) {
     let art = '';
@@ -155,13 +164,14 @@
   function confirmDialog(titleText, text, confirmText, action) { openDialog(`<h2 id="modal-title">${titleText}</h2><p>${text}</p><div class="dialog-actions">${button(confirmText,action)}${button('Keep exploring','close-dialog','primary')}</div>`); }
   document.addEventListener('click', event => {
     const target = event.target.closest('button'); if (!target || target.disabled) return;
+    if (target.hasAttribute('data-race')) return;
     initAudio(); if (!target.hasAttribute('data-answer') && target.dataset.key !== '✓' && target.dataset.action !== 'sound') sound('tap');
     if (target.dataset.world) { worldId = target.dataset.world; worldScreen(); return; }
     if (target.dataset.level) { startLevel(Number(target.dataset.level)); return; }
     if (target.hasAttribute('data-answer')) { submit(target.dataset.answer); return; }
     if (target.dataset.key) { keyInput(target.dataset.key); return; }
     const actions = {
-      title, map, stickers, settings, profile,
+      title, map, stickers, settings, profile, race:openRace,
       start:() => p.profileComplete || p.player.name || MJ.totalStars(p) > 0 ? map() : profile(),
       hint:() => { if (!session.answered && !session.hintShown) { session.hintShown = true; session.hints++; const hint = session.data.questions[session.index].hint; app.querySelector('#hint-area').innerHTML = `<p class="hint-box">💡 ${esc(hint)}</p>`; announce(hint); } },
       'next-question':() => { if (!session.answered) return; if (session.index+1 >= session.data.total || (session.data.boss && session.hearts === 0)) results(); else { session.index++; play(); } },

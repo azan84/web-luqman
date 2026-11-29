@@ -32,3 +32,23 @@ UI (applied by Opus):
 - No tap sound clashing with answer sounds. Focus ring hidden on headings that only receive programmatic focus.
 
 Not changed (judged harmless): unused `session.input` and `streakBest` state.
+
+## Turbo Race bonus mode (added 2026-11-29)
+Same roles: Opus wrote the race rules in `engine.js` (`buildRace`, `scoreRace`, `recordRace`, `raceLevel`) and the brief (`RACE_BRIEF.md`). Codex `gpt-6-astra` built `race.js` with the canvas art and controls. Opus, agy Gemini 4 Neon (`AUDIT_RACE_AGY.md`) and muse (`AUDIT_RACE_MUSE.md`) audited it.
+
+Opus checks: 96,000 generated gates, each with 3 distinct lanes and exactly one right answer, and no repeated question inside a race. Full Playwright races at 360×640, 390×844 and 1366×850 with the car and the bike. A planned 9/10 run gave gold as expected: shield at streak 3, magnet at streak 5, the shield used up on the wrong gate, 35 coins. No console errors.
+
+Fixes applied by Opus:
+- Engine: best times compare rounded values, so no phantom "new best". On an equal medal, more correct answers wins. Saved race data is checked on load (arrays, Infinity, unknown worlds, a missing `correct`). Emoji are ignored when spotting duplicate questions. Star Summit races avoid boss-level multi-step problems. Addition and subtraction races start at level 2, where there are enough sums. The race level is the highest level already passed.
+- race.js:
+  - A double tap on Start no longer runs two loops.
+  - Each gate gets extra reading time for long prompts (up to +4 s) and for clocks (+2 s).
+  - Frame times are clamped, so the countdown never shows "4" and the coin count never shows "−1".
+  - Pausing stops the animation loop and the audio and keeps the canvas drawn. Resizing redraws.
+  - The vehicle, shield and flames always fit on screen. Gate text never spills into the next lane.
+  - Steering works during the countdown and the feedback message (to pre-pick a lane). Held keys don't skip a lane. Stray touches are cleared after each gate.
+  - "Race again" goes straight to the start line.
+  - Screen-reader labels for the medal ("Finisher ribbon"), coins and streak. Audio errors can't break the game.
+- CSS/UI: bigger clock in the race panel, larger small text, and a phone layout that keeps the ◀ ▶ buttons on screen. The best record shows m:ss with `MJ.RACE.gates`.
+
+Kept on purpose: replaying a race always pays its gate coins (practice is rewarded; coins are cosmetic). The magnet doubles coins on the gate that activates it.
