@@ -56,7 +56,7 @@ function title(html, file) {
 }
 
 // Main pages, in full (they are short).
-const PAGES = ["index.html", "studies.html", "games.html"];
+const PAGES = ["index.html", "studies.html", "games.html", "apps.html"];
 const sections = PAGES.filter((f) => fs.existsSync(path.join(siteRoot, f))).map((file) => {
   const html = fs.readFileSync(path.join(siteRoot, file), "utf8");
   const url = file === "index.html" ? `${SITE}/` : `${SITE}/${file}`;
