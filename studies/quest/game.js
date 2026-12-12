@@ -29,6 +29,12 @@
         <div class="qactions"><button class="go">▶ Main</button><button class="boss">🐉 Cabar Bos</button><button class="retry">↻ Ulang</button></div>
       </header>
       <div class="qbody">
+        <div class="modes">
+          <button data-mode="notes"><span>📖</span>Nota<small>Baca &amp; cetak</small></button>
+          <button data-mode="cards"><span>🃏</span>Kad imbas<small></small></button>
+          <button data-mode="pairs"><span>🧩</span>Padankan<small>Cari pasangan</small></button>
+          <button data-mode="math"><span>🚀</span>Roket<small>Matematik</small></button>
+        </div>
         <label>Cari subjek atau topik <input type="search" placeholder="Contoh — Sejarah, algebra…" /></label>
         <p class="qstatus" aria-live="polite"></p>
         <div class="qgrid"></div>
@@ -42,6 +48,7 @@
     const grid = find('.qgrid');
     const search = find('input');
     function refresh() {
+      find('[data-mode=cards] small').textContent = topics.filter(known).length+' / '+topics.length+' diingat';
       find('.qscore').textContent = '⭐ '+xp()+' XP  ·  '+topics.filter(done).length+' / '+topics.length+' misi'+(saved.crown?'  👑':'');
       find('.go').textContent = xp()===0?'▶ Mula':topics.every(done)?'▶ Main lagi':'▶ Sambung';
       find('.retry').hidden = !topics.some(missed);
@@ -52,7 +59,7 @@
         d.querySelector('progress').value = group.filter(done).length;
         d.querySelector('small').textContent = group.filter(done).length+' / '+group.length;
       });
-      grid.querySelectorAll('button').forEach(b=>{
+      grid.querySelectorAll('button[value]').forEach(b=>{
         const t = topics[b.value];
         b.firstChild.textContent = missed(t)?'↻':done(t)?'⭐':'◇';
       });
@@ -77,17 +84,23 @@
         d.style.setProperty('--tone',['#31cbb3','#f79b50','#ac86fc','#48b8ff','#ff7197'][i%5]);
         d.open = !!query;
         d.innerHTML = `<summary><span>${group[0].icon}</span><div>${name}<progress aria-label="${name}" max="${group.length}"></progress></div><small></small></summary>`+
+          '<div class="quick"><button data-mode="notes">📖 Nota</button><button data-mode="cards">🃏 Kad</button><button data-mode="pairs">🧩 Main</button></div>'+
           hits.map(t=>`<button value="${topics.indexOf(t)}"><b></b>${escape(t.title)}</button>`).join('');
         grid.append(d);
       });
       if (!grid.children.length) grid.textContent = links?'Lihat buku teks di bawah.':'Tiada padanan. Cuba kata kunci lain.';
       refresh();
     }
+    const known = t=>saved['card:'+t.id]===1;
     search.oninput = list;
     list();
     grid.onclick = e=>{
       const b = e.target.closest('button');
       if (b) {
+        if (b.dataset.mode) {
+          const name = b.closest('details').dataset.name;
+          return explore(b.dataset.mode,topics.filter(t=>t.subject===name));
+        }
         const topic = topics[b.value];
         const group = topics.filter(t=>t.subject===topic.subject);
         play(group.slice(group.indexOf(topic)), 'Misi');
@@ -103,20 +116,28 @@
       }),'🐉 Bos');
     };
     find('.go').onclick = ()=>play((topics.every(done)?topics:topics.filter(t=>!done(t))).slice(0,5),'Misi');
+    function save() {
+      try { localStorage.setItem(key,JSON.stringify(saved)); } catch { offline=true; }
+      refresh();
+    }
+    function screen(html) {
+      window.speechSynthesis?.cancel();
+      arena.innerHTML = '<button class="quit" aria-label="Keluar">×</button>'+html;
+      arena.querySelector('.quit').onclick = ()=>arena.close();
+      if (!arena.open) arena.showModal();
+      arena.querySelector('h2').focus();
+      arena.scrollTop=0;
+    }
+    function explore(mode,group) {
+      studyActivities({mode, group, form, topics, subjects, saved, known, save, screen, play, shuffle, escape, arena});
+    }
+    find('.modes').onclick = e=>{
+      const b = e.target.closest('button');
+      if (b) explore(b.dataset.mode);
+    };
     function play(queue,mode) {
       let index = 0, correct = 0, combo = 0;
       const errors = [], boss = mode.includes('Bos');
-      function save() {
-        try { localStorage.setItem(key,JSON.stringify(saved)); } catch { offline=true; }
-        refresh();
-      }
-      function screen(html) {
-        arena.innerHTML = '<button class="quit" aria-label="Keluar">×</button>'+html;
-        arena.querySelector('.quit').onclick = ()=>arena.close();
-        if (!arena.open) arena.showModal();
-        arena.querySelector('h2').focus();
-        arena.scrollTop=0;
-      }
       function step() {
         const t = queue[index];
         if (!t) {

@@ -63,3 +63,62 @@
   .qgrid summary div {overflow-wrap:anywhere;min-width:0}
   .qgrid small {font-size:.75rem}
 }
+
+/* Activity launchers and subject shortcuts */
+.quest .modes,.shelf {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.quest .modes {margin-bottom:1.5rem}
+.quest .modes button,.quest .shelf button {text-align:left;overflow-wrap:anywhere}
+.quest .modes button {--paint:#8b74ff;background:linear-gradient(135deg,color-mix(in srgb,var(--paint) 21%,var(--bg-soft)),var(--bg-soft));box-shadow:inset 0 -3px var(--paint)}
+.quest .modes button:nth-child(3) {--paint:#fb7995}
+.quest .modes button:nth-child(4) {--paint:#f9af49}
+.quest .modes button:nth-child(2) {--paint:#28c9b2}
+.modes span {display:block;font-size:1.8rem}
+.modes small,.shelf small {display:block;font:500 .8rem var(--font-sans);margin:.3rem 0;color:var(--text-dim)}
+@media(min-width:760px){.quest .modes{grid-template-columns:repeat(4,1fr)}}
+.quick,.tools {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.9rem 0}
+.quick {margin:.3rem .5rem .7rem}
+.quest .quick button,.quest .tools button {padding:.55rem .7rem;font-size:.9rem}
+.quest .quick button {width:auto;justify-content:center;flex:1;padding:.65rem .2rem}
+#arena [hidden] {display:none}
+#arena {overflow-wrap:anywhere}
+#arena .tip,.leaf {border-radius:1rem;padding:1rem;margin:1rem 0;border:1px solid var(--border)}
+#arena .tip {background:color-mix(in srgb,#9384ff 14%,var(--bg-soft))}
+.leaf {background:var(--bg);break-inside:avoid}
+.leaf strong {display:block;margin-top:.45rem}
+.leaf p {margin:.6rem 0;font-weight:600}.leaf strong {margin-bottom:.4rem}
+.leaf .tools {margin-bottom:0}
+#arena .flip {display:grid;align-content:space-between;width:100%;min-height:16rem;gap:1rem;margin:1rem 0;box-shadow:0 5px #5147b7,0 10px #393482;color:#fff;border:1px solid #ad9efa;background:radial-gradient(circle at 90% 0,#7556d6,transparent 55%),linear-gradient(130deg,#271957,#473790)}
+.flip strong {font-size:1.35rem;line-height:1.35}
+#arena .flip.answer {background:linear-gradient(140deg,#075c58,#11375d);box-shadow:0 5px #128b80,0 10px #155456;border-color:#69e7ca}
+#arena .rating {margin-top:1.5rem}
+.rating button {flex:1}
+.pairBoard {display:grid;grid-template-columns:1.35fr 1fr;gap:.55rem;align-items:stretch;margin-top:1rem}
+.pairBoard>div {display:grid;gap:.55rem}
+.quest .pairBoard button {font-size:.94rem;padding:.6rem;overflow-wrap:anywhere;min-height:3.5rem;background:var(--bg)}
+.quest .pairBoard button[aria-pressed=true] {color:#1d154d;background:#ffdc67}
+.quest .pairBoard button:disabled {color:#125647;background:#a0f0da}
+.pairStatus {font-weight:bold;margin-top:.7rem}
+.flight {position:relative;isolation:isolate;font-size:2rem;text-align:right;padding:1.4rem .6rem;background:radial-gradient(1px 1px at 20% 20%,#fff,transparent) 0 0/32px 27px,linear-gradient(120deg,#201448,#4f48bd);border-radius:1rem}
+.flight span {position:absolute;transform:rotate(45deg)}
+#arena form input {width:7rem;flex:1}
+@media(prefers-reduced-motion:no-preference){
+  .flight span {transition:left .45s}
+  .flip.answer {animation:turnCard .25s ease-out}
+  @keyframes turnCard {from {transform:perspective(700px) rotateY(-75deg)}}
+}
+@media print {
+  body:has(#arena[open] .leaf)>:not(#arena),#arena button,#arena .tools {display:none!important}
+  #arena:has(.leaf),#arena .leaf,#arena .tip {position:static!important;max-height:none!important;width:100%!important;overflow:visible!important;background:white!important;color:black!important;border:0!important;padding:0!important}
+  #arena::backdrop {background:transparent;backdrop-filter:none}
+  #arena .leaf {border-bottom:1px solid #ddd!important;padding-bottom:.5rem!important}
+}
+@media print {
+  #arena:has(.leaf) {inset:auto!important;max-width:none;transform:none!important;contain:none!important;margin:0!important;display:block!important}
+  #arena:has(.leaf) h2 {color:black}
+}
+.visual {padding:.9rem;margin-top:.8rem;background:var(--bg-soft);border-radius:1rem;text-align:center}
+.visual svg {display:block;width:100%;max-width:320px;margin:auto}
+.visual output {display:block;font-weight:bold;margin:.6rem 0}
+.visual label {display:flex;align-items:center;gap:1rem}
+.visual input {min-width:0;flex:1;accent-color:#8367ed;padding:0}
+@media print {.visual label {display:none}.visual {color:black;background:white}}
